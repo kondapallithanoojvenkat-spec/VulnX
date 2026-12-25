@@ -1,0 +1,37 @@
+# VulnX
+
+> VulnX is a Python-based web application security scanner.
+
+## Overview
+
+VulnX assesses selected web security configurations and reports
+potential weaknesses for manual verification.
+
+## Assessment Modules
+
+- HTTP security header analysis
+- SSL/TLS configuration assessment
+- Cookie security attribute checks
+- Information disclosure checks
+- Custom severity-weighted risk assessment
+
+## Reporting
+
+- Scan history
+- Individual scan details
+- HTML security reports
+- PDF security reports
+
+## Documentation
+
+- /about
+- /methodology
+
+## Limitations
+
+VulnX is an automated assessment tool. Its findings may include
+false positives or false negatives.
+
+Its risk score is a custom heuristic and is not a CVSS score.
+
+Only authorized security testing is permitted.

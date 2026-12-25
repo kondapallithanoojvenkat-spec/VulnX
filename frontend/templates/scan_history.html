@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="Review previous VulnX security assessments, risk scores and findings.">
+
+    <meta name="theme-color" content="#111315">
+
+    <title>Scan History | VulnX</title>
+
+    <link rel="icon"
+          href="{{ url_for('static', filename='images/favicon.svg') }}"
+          type="image/svg+xml">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<main class="main-content">
+
+    <header class="topbar">
+
+        <div>
+            <p class="eyebrow">SECURITY WORKSPACE</p>
+            <h1>Scan History</h1>
+        </div>
+
+        <a href="{{ url_for('home') }}" class="nav-link">
+            Dashboard
+        </a>
+
+    </header>
+
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home') }}">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Scan History</span>
+    </nav>
+
+    <section class="dashboard-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Previous assessments</h2>
+                <p>Review previously completed security scans.</p>
+            </div>
+        </div>
+
+        <div class="table-container scan-history-table">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th scope="col">Scan ID</th>
+                        <th scope="col">Target</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Risk Score</th>
+                        <th scope="col">Risk Level</th>
+                        <th scope="col">Findings</th>
+                        <th scope="col">Details</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for scan in scans %}
+
+                    <tr>
+
+                        <td data-label="Scan ID">
+                            #{{ scan.id }}
+                        </td>
+
+                        <td data-label="Target" class="history-target">
+                            {{ scan.target }}
+                        </td>
+
+                        <td data-label="Date" class="history-date">
+                            {{ scan.scanned_at }}
+                        </td>
+
+                        <td data-label="Risk Score">
+                            {{ scan.risk_score }}
+                        </td>
+
+                        <td data-label="Risk Level">
+                            {{ scan.risk_level }}
+                        </td>
+
+                        <td data-label="Findings">
+                            {{ scan.total_findings }}
+                        </td>
+
+                        <td data-label="Details">
+                            <a class="history-view-link"
+                               href="{{ url_for(
+                                   'scan_detail',
+                                   scan_id=scan.id
+                               ) }}">
+                                View details
+                            </a>
+                        </td>
+
+                    </tr>
+
+                    {% else %}
+
+                    <tr class="history-empty-row">
+                        <td colspan="7" class="empty-state">
+                            No scan history available yet.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>

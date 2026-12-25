@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Privacy Policy | VulnX</title>
+
+    <meta name="description"
+          content="Read the VulnX privacy policy and understand how scan information and other data may be handled.">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="icon"
+          href="{{ url_for('static', filename='images/favicon.svg') }}">
+</head>
+
+<body>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<main id="main-content" class="legal-container">
+
+    <h1>Privacy Policy</h1>
+
+    <p>Last updated: December 2026</p>
+
+    <section>
+        <h2>1. Introduction</h2>
+        <p>
+            This Privacy Policy explains how VulnX handles information
+            when users access and use the web application vulnerability
+            scanner.
+        </p>
+    </section>
+
+    <section>
+        <h2>2. Information We May Process</h2>
+        <p>
+            VulnX may process target URLs submitted for security scanning,
+            scan results, vulnerability findings, risk scores and scan
+            timestamps.
+        </p>
+        <p>
+            Scan history and associated assessment information are stored
+            in a PostgreSQL database configured for the application.
+        </p>
+    </section>
+
+    <section>
+        <h2>3. How Information Is Used</h2>
+        <p>
+            Information may be used to perform security assessments,
+            generate reports, display scan history and improve the
+            application's functionality.
+        </p>
+    </section>
+
+    <section>
+        <h2>4. Data Storage and Retention</h2>
+        <p>
+            VulnX uses PostgreSQL to store scan history and associated
+            assessment information. Scan records remain stored until
+            they are deleted through an established retention or
+            deletion process.
+        </p>
+        <p>
+            The retention period and deletion procedure must be defined
+            before public deployment.
+        </p>
+    </section>
+
+    <section>
+        <h2>5. Data Sharing</h2>
+        <p>
+            Database providers, hosting providers or external integrations
+            that process information must be identified in the final
+            published privacy policy.
+        </p>
+    </section>
+
+    <section>
+        <h2>6. Data Security</h2>
+        <p>
+            Reasonable technical and organizational safeguards should
+            be implemented to protect stored information. No system
+            can guarantee absolute security.
+        </p>
+    </section>
+
+    <section>
+        <h2>7. User Rights and Data Requests</h2>
+        <p>
+            Users should be provided with an appropriate way to request
+            access to, correction of, or deletion of their personal
+            information where applicable law provides these rights.
+        </p>
+        <p>
+            You can submit privacy-related requests using
+            <a href="mailto:VulnX@gmail.com">VulnX@gmail.com</a>.
+        </p>
+    </section>
+
+    <section>
+        <h2>8. Contact</h2>
+        <p>
+            For privacy-related questions or data requests, contact us at
+            <a href="mailto:VulnX@gmail.com">VulnX@gmail.com</a>.
+        </p>
+    </section>
+
+    <a href="{{ url_for('home') }}">Return to Dashboard</a>
+
+</main>
+
+</body>
+</html>

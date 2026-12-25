@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="VulnX is a web application security scanner that assesses HTTP security headers, SSL/TLS configuration, cookie attributes and potential information disclosure.">
+
+    <meta name="theme-color" content="#111315">
+
+    <title>VulnX | Web Application Security Scanner</title>
+
+    {% if config.SITE_URL %}
+    <link rel="canonical"
+          href="{{ config.SITE_URL }}/">
+    {% endif %}
+
+    <meta property="og:type" content="website">
+
+    <meta property="og:title"
+          content="VulnX | Web Application Security Scanner">
+
+    <meta property="og:description"
+          content="Assess web security configurations with VulnX.">
+
+    {% if config.SITE_URL %}
+    <meta property="og:url"
+          content="{{ config.SITE_URL }}/">
+    {% endif %}
+
+    <meta name="twitter:card" content="summary">
+
+    <link rel="icon"
+          href="{{ url_for('static', filename='images/favicon.svg') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"
+            defer></script>
+</head>
+
+<body>
+
+<a class="skip-link" href="#main-content">
+    Skip to main content
+</a>
+
+<div class="app-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">V</div>
+            <span>VulnX</span>
+        </div>
+
+        <div class="sidebar-label">WORKSPACE</div>
+
+        <nav class="navigation" aria-label="Main navigation">
+
+            <a href="/" class="nav-link active" aria-current="page">
+                Dashboard
+            </a>
+
+            <a href="#new-scan" class="nav-link">
+                New Scan
+            </a>
+
+            <a href="#scan-results" class="nav-link">
+                Scan Results
+            </a>
+
+            <a href="/scan-history" class="nav-link">
+                Scan History
+            </a>
+
+            <a href="/about" class="nav-link">
+                About VulnX
+            </a>
+
+            <a href="/methodology" class="nav-link">
+                Methodology
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <div class="sidebar-label">INFORMATION</div>
+
+            <a href="{{ url_for('privacy') }}" class="nav-link">
+                Privacy Policy
+            </a>
+
+            <a href="{{ url_for('terms') }}" class="nav-link">
+                Terms and Conditions
+            </a>
+
+            <a href="{{ url_for('cookies') }}" class="nav-link">
+                Cookie Policy
+            </a>
+
+            <div class="version">
+                VulnX · Web Security Scanner
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <!-- Main Content -->
+    <main class="main-content" id="main-content">
+
+        <header class="topbar">
+
+            <div>
+                <p class="eyebrow">SECURITY WORKSPACE</p>
+                <h1>Dashboard</h1>
+            </div>
+
+            <div class="system-status">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>Local Scanner</span>
+            </div>
+
+        </header>
+
+
+        <!-- Scan Section -->
+        <section class="scan-section" id="new-scan">
+
+            <div class="section-heading">
+
+                <div>
+
+                    <h2>Start a security scan</h2>
+
+                    <p>
+                        Enter an authorized target to assess its
+                        web security configuration.
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <form id="scanForm" class="scan-form">
+
+                <div class="input-group">
+
+                    <label for="targetUrl">Target URL</label>
+
+                    <input
+                        type="url"
+                        id="targetUrl"
+                        name="target"
+                        placeholder="http://127.0.0.1:5000/demo-target"
+                        required
+                        autocomplete="url"
+                        aria-describedby="scanHelp"
+                    >
+
+                    <p id="scanHelp">
+                        Only scan websites you own or have permission
+                        to test.
+                    </p>
+
+                </div>
+
+                <button type="submit" id="scanButton">
+                    Start Scan
+                </button>
+
+            </form>
+
+            <p
+                id="scanMessage"
+                class="scan-message"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true">
+            </p>
+
+        </section>
+
+
+        <!-- Risk Overview -->
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+
+                <div>
+                    <h2>Risk overview</h2>
+                    <p>Summary of the latest completed assessment.</p>
+                </div>
+
+            </div>
+
+            <div class="overview-grid">
+
+                <article class="overview-card">
+                    <p class="card-label">Risk Score</p>
+                    <div class="card-value" id="riskScore">--</div>
+                    <p class="card-description">Out of 100</p>
+                </article>
+
+                <article class="overview-card">
+                    <p class="card-label">Risk Level</p>
+                    <div class="card-value" id="riskLevel">--</div>
+                    <p class="card-description">Assessment result</p>
+                </article>
+
+                <article class="overview-card">
+                    <p class="card-label">Total Findings</p>
+                    <div class="card-value" id="totalFindings">--</div>
+                    <p class="card-description">
+                        Detected security findings
+                    </p>
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- Severity Breakdown -->
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+
+                <div>
+                    <h2>Severity breakdown</h2>
+                    <p>Findings grouped by their assigned severity.</p>
+                </div>
+
+            </div>
+
+            <div class="severity-grid">
+
+                <article class="severity-card critical">
+                    <span>Critical</span>
+                    <strong id="criticalCount">0</strong>
+                </article>
+
+                <article class="severity-card high">
+                    <span>High</span>
+                    <strong id="highCount">0</strong>
+                </article>
+
+                <article class="severity-card medium">
+                    <span>Medium</span>
+                    <strong id="mediumCount">0</strong>
+                </article>
+
+                <article class="severity-card low">
+                    <span>Low</span>
+                    <strong id="lowCount">0</strong>
+                </article>
+
+                <article class="severity-card informational">
+                    <span>Informational</span>
+                    <strong id="infoCount">0</strong>
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- Findings -->
+        <section class="dashboard-section" id="scan-results">
+
+            <div class="section-heading">
+
+                <div>
+                    <h2>Security findings</h2>
+                    <p>
+                        Issues identified during the latest assessment.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Security Issue</th>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Recommendation</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="findingsTable">
+
+                        <tr>
+                            <td colspan="3" class="empty-state">
+                                No scan results available. Start a scan
+                                to view findings.
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- Recommendations -->
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+
+                <div>
+                    <h2>Remediation recommendations</h2>
+                    <p>
+                        Suggested actions based on detected findings.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="recommendation-container">
+
+                <ul id="recommendationsList">
+
+                    <li class="empty-state">
+                        Recommendations will appear after a scan.
+                    </li>
+
+                </ul>
+
+            </div>
+
+        </section>
+
+
+        <!-- Footer -->
+        <footer class="footer">
+
+            <p>VulnX Web Application Vulnerability Scanner</p>
+
+            <p>Local development environment</p>
+
+            <nav aria-label="Legal information">
+
+                <a href="{{ url_for('privacy') }}">
+                    Privacy Policy
+                </a>
+
+                <a href="{{ url_for('terms') }}">
+                    Terms and Conditions
+                </a>
+
+                <a href="{{ url_for('cookies') }}">
+                    Cookie Policy
+                </a>
+
+            </nav>
+
+        </footer>
+
+    </main>
+
+</div>
+
+</body>
+</html>

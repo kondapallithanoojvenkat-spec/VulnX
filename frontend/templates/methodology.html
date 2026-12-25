@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="Understand how VulnX assesses HTTP security headers, SSL/TLS, cookies and information disclosure.">
+
+    <meta name="theme-color" content="#111315">
+
+    <title>Assessment Methodology | VulnX</title>
+
+    {% if canonical_url %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    {% endif %}
+
+    <link rel="icon"
+          type="image/svg+xml"
+          href="{{ url_for('static', filename='images/favicon.svg') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+<body>
+
+<main class="main-content">
+
+    <header class="topbar">
+
+        <div>
+            <p class="eyebrow">VULNX DOCUMENTATION</p>
+            <h1>Assessment Methodology</h1>
+        </div>
+
+        <a href="/" class="nav-link">Dashboard</a>
+
+    </header>
+
+
+    <section class="dashboard-section">
+
+        <h2>1. HTTP Security Headers</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                VulnX examines selected HTTP response headers,
+                including Content-Security-Policy, Strict-Transport-
+                Security, X-Frame-Options, X-Content-Type-Options,
+                Referrer-Policy and Permissions-Policy.
+            </p>
+
+            <p>
+                Missing or potentially weak configurations are
+                reported for further review.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <section class="dashboard-section">
+
+        <h2>2. SSL/TLS Assessment</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                The SSL/TLS module examines the HTTPS connection,
+                certificate information, certificate validity,
+                TLS version and cipher information where available.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <section class="dashboard-section">
+
+        <h2>3. Cookie Security</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                Cookie analysis checks selected attributes such as
+                Secure, HttpOnly and SameSite. It also identifies
+                session cookies.
+            </p>
+
+            <p>
+                Cookie findings depend on the response and cookie
+                information available to the scanner.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <section class="dashboard-section">
+
+        <h2>4. Information Disclosure</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                VulnX checks selected response headers, response
+                content patterns, HTML comments and directory
+                listing indicators for possible information
+                disclosure.
+            </p>
+
+            <p>
+                Pattern-based checks may produce false positives
+                or miss issues. Results require manual verification.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <section class="dashboard-section">
+
+        <h2>5. Risk Assessment</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                VulnX applies a custom severity-weighted scoring
+                model to its collected findings.
+            </p>
+
+            <p>
+                The score is a project-specific heuristic. It is
+                not a CVSS score and should not be interpreted as
+                a standardized measure of exploitability.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <section class="dashboard-section">
+
+        <h2>Responsible Testing</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                Scan only systems you own or have explicit
+                authorization to test.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <p>
+        <a href="/">Dashboard</a> |
+        <a href="/about">About VulnX</a>
+    </p>
+
+</main>
+
+</body>
+</html>

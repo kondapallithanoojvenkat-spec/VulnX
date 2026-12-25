@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="View detailed VulnX security assessment results and recommendations.">
+
+    <title>Scan Details | VulnX</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<main class="main-content">
+
+    <header class="topbar">
+
+        <div>
+            <p class="eyebrow">SECURITY ASSESSMENT</p>
+            <h1>Scan #{{ scan.id }}</h1>
+        </div>
+
+        <div class="report-actions">
+
+            <a class="report-button secondary"
+               href="{{ url_for('scan_history') }}">
+                Back to History
+            </a>
+
+            <a class="report-button"
+               href="{{ url_for('html_report', scan_id=scan.id) }}">
+                View HTML Report
+            </a>
+
+            <a class="report-button"
+               href="{{ url_for('download_pdf_report',
+                               scan_id=scan.id) }}">
+                Download PDF
+            </a>
+
+        </div>
+
+    </header>
+
+
+    <section class="dashboard-section">
+
+        <div class="overview-grid">
+
+            <article class="overview-card">
+                <p class="card-label">Risk Score</p>
+                <div class="card-value">
+                    {{ scan.risk_score }}
+                </div>
+            </article>
+
+            <article class="overview-card">
+                <p class="card-label">Risk Level</p>
+                <div class="card-value">
+                    {{ scan.risk_level }}
+                </div>
+            </article>
+
+            <article class="overview-card">
+                <p class="card-label">Total Findings</p>
+                <div class="card-value">
+                    {{ scan.total_findings }}
+                </div>
+            </article>
+
+        </div>
+
+    </section>
+
+
+    <section class="dashboard-section">
+
+        <h2>Scan Information</h2>
+
+        <div class="recommendation-container">
+
+            <p>
+                <strong>Target:</strong>
+                {{ scan.target }}
+            </p>
+
+            <p>
+                <strong>Scanned at:</strong>
+                {{ scan.scanned_at }}
+            </p>
+
+        </div>
+
+    </section>
+
+
+    {% for module, data in scan.results.items() %}
+
+        {% if data is mapping %}
+
+        <section class="dashboard-section">
+
+            <h2>{{ module.replace('_', ' ')|title }}</h2>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Issue</th>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Recommendation</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% if data.findings is defined
+                              and data.findings is iterable
+                              and data.findings is not string %}
+
+                            {% for finding in data.findings %}
+
+                            <tr>
+                                <td>
+                                    {{ finding.get('issue', 'Unknown issue') }}
+                                </td>
+
+                                <td>
+                                    {{ finding.get('severity', 'Unknown') }}
+                                </td>
+
+                                <td>
+                                    {{ finding.get(
+                                        'recommendation',
+                                        'No recommendation available'
+                                    ) }}
+                                </td>
+                            </tr>
+
+                            {% else %}
+
+                            <tr>
+                                <td colspan="3" class="empty-state">
+                                    No findings in this module.
+                                </td>
+                            </tr>
+
+                            {% endfor %}
+
+                        {% elif module == 'ssl_analysis'
+                              and data.severity is defined %}
+
+                            <tr>
+                                <td>
+                                    {{ data.status|default(
+                                        'SSL/TLS Configuration'
+                                    ) }}
+                                </td>
+
+                                <td>
+                                    {{ data.severity }}
+                                </td>
+
+                                <td>
+                                    {{ data.recommendation|default(
+                                        'Review the SSL/TLS configuration.'
+                                    ) }}
+                                </td>
+                            </tr>
+
+                        {% else %}
+
+                            <tr>
+                                <td colspan="3" class="empty-state">
+                                    No findings in this module.
+                                </td>
+                            </tr>
+
+                        {% endif %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        {% endif %}
+
+    {% endfor %}
+
+</main>
+
+</body>
+</html>

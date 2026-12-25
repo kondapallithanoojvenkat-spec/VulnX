@@ -194,7 +194,10 @@ def internal_server_error(error):
 @app.route("/")
 def home():
 
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        is_production=IS_PRODUCTION
+    )
 
 
 # ==========================================

@@ -7,6 +7,13 @@ from backend.scanner.safe_connection import safe_get, SafeConnectionError
 MAX_RESPONSE_SIZE = 1024 * 1024
 TIMEOUT = 5
 
+# RFC1918 private IPv4 networks only.
+PRIVATE_IPV4_NETWORKS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+
 
 def create_finding(issue, severity, evidence, recommendation):
     return {
@@ -174,13 +181,24 @@ def check_internal_ip_addresses(body):
         try:
             address = ipaddress.ip_address(candidate)
 
-            if address.version == 4 and address.is_private:
+            # Only RFC1918 private IPv4 addresses are reported.
+            # Loopback, link-local and public addresses are excluded.
+            if (
+                address.version == 4
+                and any(
+                    address in network
+                    for network in PRIVATE_IPV4_NETWORKS
+                )
+            ):
 
                 findings.append(
                     create_finding(
                         issue="Private IP Address Disclosure",
                         severity="Low",
-                        evidence="A private IPv4 address appears in the response.",
+                        evidence=(
+                            f"Private IPv4 address detected in response: "
+                            f"{address}"
+                        ),
                         recommendation=(
                             "Review whether internal network addresses "
                             "need to be exposed to external users."

@@ -1,25 +1,32 @@
 import http.client
 import ipaddress
 import math
+import re
 import socket
 import ssl
-import re
+
 from http.cookies import SimpleCookie
 from types import SimpleNamespace
 from urllib.parse import urlparse
 
 import certifi
 
+from backend.scanner.url_validator import validate_url
+
 
 TIMEOUT = 5
+MAX_TIMEOUT = 15
+MAX_RESPONSE_BYTES = 1024 * 1024
 
-ALLOWED_HOSTNAMES = {
+NAT64_PREFIX = ipaddress.ip_network("64:ff9b::/96")
+
+LOCAL_HOSTNAMES = {
     "localhost",
     "127.0.0.1",
     "::1",
 }
 
-ALLOWED_PORTS = {
+LOCAL_ALLOWED_PORTS = {
     80,
     443,
     5000,
@@ -27,7 +34,35 @@ ALLOWED_PORTS = {
 
 
 class SafeConnectionError(Exception):
-    """Raised when a safe local connection cannot be established."""
+    """Raised when a safe connection cannot be established."""
+
+
+def _is_public_ip(value):
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+
+    if isinstance(address, ipaddress.IPv6Address):
+
+        # Reject IPv4-mapped IPv6 addresses.
+        if address.ipv4_mapped is not None:
+            return False
+
+        # Validate IPv4 addresses embedded in the well-known NAT64 prefix.
+        if address in NAT64_PREFIX:
+            embedded_ipv4 = ipaddress.IPv4Address(address.packed[-4:])
+            return _is_public_ip(str(embedded_ipv4))
+
+    return (
+        address.is_global
+        and not address.is_private
+        and not address.is_loopback
+        and not address.is_link_local
+        and not address.is_multicast
+        and not address.is_reserved
+        and not address.is_unspecified
+    )
 
 
 class SafeHTTPResponse:
@@ -51,6 +86,7 @@ class SafeHTTPResponse:
 
         self.cookies = self._parse_cookies()
         self._closed = False
+        self._bytes_read = 0
 
     def _parse_cookies(self):
         cookies = []
@@ -64,8 +100,6 @@ class SafeHTTPResponse:
                 continue
 
             for name, morsel in parsed.items():
-                expires = morsel["expires"] or None
-
                 rest = {}
 
                 if morsel["httponly"]:
@@ -79,7 +113,7 @@ class SafeHTTPResponse:
                         name=name,
                         value=morsel.value,
                         secure=bool(morsel["secure"]),
-                        expires=expires,
+                        expires=morsel["expires"] or None,
                         _rest=rest,
                     )
                 )
@@ -87,15 +121,34 @@ class SafeHTTPResponse:
         return cookies
 
     def iter_content(self, chunk_size=8192):
-        if chunk_size <= 0:
-            raise ValueError("Chunk size must be positive.")
+        if (
+            not isinstance(chunk_size, int)
+            or isinstance(chunk_size, bool)
+            or chunk_size <= 0
+        ):
+            raise ValueError("Chunk size must be a positive integer.")
 
         while True:
-            chunk = self._response.read(chunk_size)
+            remaining = MAX_RESPONSE_BYTES - self._bytes_read
+
+            if remaining <= 0:
+                extra = self._response.read(1)
+
+                if extra:
+                    raise SafeConnectionError(
+                        "Response exceeded the maximum allowed size."
+                    )
+
+                break
+
+            chunk = self._response.read(
+                min(chunk_size, remaining)
+            )
 
             if not chunk:
                 break
 
+            self._bytes_read += len(chunk)
             yield chunk
 
     def close(self):
@@ -151,8 +204,6 @@ class PinnedHTTPConnection(http.client.HTTPConnection):
                     self.port,
                 )
 
-            # Connect directly to the approved IP.
-            # Never resolve the hostname again here.
             connection.connect(socket_address)
 
         except Exception:
@@ -186,7 +237,6 @@ class PinnedHTTPSConnection(PinnedHTTPConnection):
         super().connect()
 
         try:
-            # Preserve hostname verification and SNI.
             self.sock = self.context.wrap_socket(
                 self.sock,
                 server_hostname=self.host,
@@ -198,12 +248,10 @@ class PinnedHTTPSConnection(PinnedHTTPConnection):
 
 
 def resolve_approved_addresses(hostname, port):
+
     hostname = hostname.lower()
 
-    if hostname not in ALLOWED_HOSTNAMES:
-        raise SafeConnectionError(
-            "Only localhost targets are allowed."
-        )
+    is_local = hostname in LOCAL_HOSTNAMES
 
     try:
         results = socket.getaddrinfo(
@@ -228,7 +276,6 @@ def resolve_approved_addresses(hostname, port):
     for result in results:
         resolved_ip = result[4][0]
 
-        # Reject scoped IPv6 addresses.
         if "%" in resolved_ip:
             raise SafeConnectionError(
                 "IPv6 zone identifiers are not allowed."
@@ -243,15 +290,38 @@ def resolve_approved_addresses(hostname, port):
             ) from error
 
         if isinstance(address, ipaddress.IPv6Address):
+
             if address.ipv4_mapped is not None:
                 raise SafeConnectionError(
                     "IPv4-mapped IPv6 addresses are blocked."
                 )
 
-        if not address.is_loopback:
-            raise SafeConnectionError(
-                "Non-loopback addresses are blocked."
-            )
+            # Convert well-known NAT64 addresses into their embedded IPv4.
+            # The embedded IPv4 is validated and the connection is pinned
+            # directly to that IPv4 address.
+            if address in NAT64_PREFIX:
+                embedded_ipv4 = ipaddress.IPv4Address(
+                    address.packed[-4:]
+                )
+
+                if not _is_public_ip(str(embedded_ipv4)):
+                    raise SafeConnectionError(
+                        "Private or restricted NAT64 destination blocked."
+                    )
+
+                address = embedded_ipv4
+
+        if is_local:
+            if not address.is_loopback:
+                raise SafeConnectionError(
+                    "Non-loopback addresses are blocked."
+                )
+
+        else:
+            if not _is_public_ip(str(address)):
+                raise SafeConnectionError(
+                    "Private or restricted network addresses are blocked."
+                )
 
         approved_addresses.append(str(address))
 
@@ -260,74 +330,47 @@ def resolve_approved_addresses(hostname, port):
 
 def safe_get(url, timeout=TIMEOUT, headers=None):
 
-    if not isinstance(url, str) or not url.strip():
-        raise SafeConnectionError("Invalid target URL.")
+    valid, message = validate_url(url)
 
-    url = url.strip()
+    if not valid:
+        raise SafeConnectionError(message)
 
-    if any(ord(character) < 32 or ord(character) == 127 for character in url):
-        raise SafeConnectionError(
-            "Control characters are not allowed in URLs."
-        )
-
-    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool):
-        raise SafeConnectionError("Invalid timeout value.")
-
-    if not math.isfinite(timeout) or timeout <= 0:
+    if (
+        not isinstance(timeout, (int, float))
+        or isinstance(timeout, bool)
+        or not math.isfinite(timeout)
+        or timeout <= 0
+        or timeout > MAX_TIMEOUT
+    ):
         raise SafeConnectionError("Invalid timeout value.")
 
     try:
-        parsed = urlparse(url)
+        parsed = urlparse(url.strip())
 
         scheme = parsed.scheme.lower()
-        hostname = parsed.hostname
-
-        if parsed.fragment:
-            raise SafeConnectionError(
-                "URL fragments are not allowed."
-            )
-
-        if parsed.username is not None or parsed.password is not None:
-            raise SafeConnectionError(
-                "URL credentials are not allowed."
-            )
+        hostname = parsed.hostname.lower()
 
         port = parsed.port
 
-    except ValueError as error:
+    except (ValueError, AttributeError) as error:
         raise SafeConnectionError(
             "Malformed target URL."
         ) from error
 
-    if scheme not in {"http", "https"}:
-        raise SafeConnectionError(
-            "Only HTTP and HTTPS URLs are supported."
-        )
-
-    if not hostname:
-        raise SafeConnectionError(
-            "Invalid target hostname."
-        )
-
-    hostname = hostname.lower()
-
-    if "%" in hostname:
-        raise SafeConnectionError(
-            "IPv6 zone identifiers are not allowed."
-        )
-
-    if hostname not in ALLOWED_HOSTNAMES:
-        raise SafeConnectionError(
-            "Only localhost targets are allowed."
-        )
-
     if port is None:
         port = 443 if scheme == "https" else 80
 
-    if port not in ALLOWED_PORTS:
-        raise SafeConnectionError(
-            "Port is not allowed."
-        )
+    if hostname in LOCAL_HOSTNAMES:
+        if port not in LOCAL_ALLOWED_PORTS:
+            raise SafeConnectionError("Port is not allowed.")
+
+    else:
+        expected_port = 443 if scheme == "https" else 80
+
+        if port != expected_port:
+            raise SafeConnectionError(
+                "Public websites are restricted to ports 80 and 443."
+            )
 
     approved_addresses = resolve_approved_addresses(
         hostname,
@@ -340,10 +383,11 @@ def safe_get(url, timeout=TIMEOUT, headers=None):
     }
 
     if headers is not None:
+
         if not isinstance(headers, dict):
-                raise SafeConnectionError(
-                    "Invalid request headers."
-                )
+            raise SafeConnectionError(
+                "Invalid request headers."
+            )
 
         for name, value in headers.items():
 
@@ -352,52 +396,35 @@ def safe_get(url, timeout=TIMEOUT, headers=None):
                     "Invalid request header."
                 )
 
-            # Validate HTTP header names using RFC token characters.
             if not re.fullmatch(
                 r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+",
-                name
+                name,
             ):
                 raise SafeConnectionError(
                     "Invalid request header name."
                 )
 
-            # Reject prohibited control characters in header values.
-            if any(
-                (ord(char) < 32 and char != "\t")
-                or ord(char) == 127
-                or ord(char) > 255
-                for char in value
+            if (
+                len(name) > 256
+                or len(value) > 8192
+                or any(
+                    (ord(char) < 32 and char != "\t")
+                    or ord(char) == 127
+                    or ord(char) > 255
+                    for char in value
+                )
             ):
                 raise SafeConnectionError(
                     "Invalid request header value."
                 )
 
-            if name.lower() == "host":
+            if name.lower() in {
+                "host",
+                "connection",
+                "transfer-encoding",
+            }:
                 raise SafeConnectionError(
-                    "Custom Host headers are not allowed."
-                )
-
-            request_headers[name] = value
-
-        for name, value in headers.items():
-            if not isinstance(name, str) or not isinstance(value, str):
-                raise SafeConnectionError(
-                    "Invalid request header."
-                )
-
-            if not name or "\r" in name or "\n" in name:
-                raise SafeConnectionError(
-                    "Invalid request header name."
-                )
-
-            if "\r" in value or "\n" in value:
-                raise SafeConnectionError(
-                    "Invalid request header value."
-                )
-
-            if name.lower() == "host":
-                raise SafeConnectionError(
-                    "Custom Host headers are not allowed."
+                    "Restricted request header."
                 )
 
             request_headers[name] = value
@@ -412,7 +439,9 @@ def safe_get(url, timeout=TIMEOUT, headers=None):
     else:
         host_header = hostname
 
-    if port not in {80, 443}:
+    default_port = 443 if scheme == "https" else 80
+
+    if port != default_port:
         host_header = f"{host_header}:{port}"
 
     request_headers["Host"] = host_header
@@ -446,6 +475,8 @@ def safe_get(url, timeout=TIMEOUT, headers=None):
 
             response = connection.getresponse()
 
+            # Redirects are returned to the caller but never followed
+            # automatically. Each new target must be validated separately.
             return SafeHTTPResponse(
                 response,
                 connection,
@@ -463,5 +494,5 @@ def safe_get(url, timeout=TIMEOUT, headers=None):
                 connection.close()
 
     raise SafeConnectionError(
-        "Unable to connect to an approved localhost address."
+        "Unable to connect to an approved website address."
     ) from last_error

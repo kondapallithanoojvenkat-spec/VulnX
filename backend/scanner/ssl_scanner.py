@@ -12,16 +12,52 @@ from backend.scanner.safe_connection import (
 )
 
 
-TIMEOUT = 5
-ALLOWED_PORTS = {443, 5000}
+TIMEOUT = 10
+
+LOCAL_HOSTNAMES = {
+    "localhost",
+    "127.0.0.1",
+    "::1",
+}
+
+
+def _is_public_ip(value):
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return False
+
+    return (
+        address.is_global
+        and not address.is_private
+        and not address.is_loopback
+        and not address.is_link_local
+        and not address.is_multicast
+        and not address.is_reserved
+        and not address.is_unspecified
+    )
 
 
 def connect_to_approved_ip(hostname, port, approved_ip):
 
     address = ipaddress.ip_address(approved_ip)
 
-    if not address.is_loopback:
-        raise SafeConnectionError("Non-loopback IP address blocked.")
+    is_local = hostname.lower() in LOCAL_HOSTNAMES
+
+    if is_local:
+        if not address.is_loopback:
+            raise SafeConnectionError(
+                "Non-loopback IP address blocked."
+            )
+    else:
+        if not _is_public_ip(approved_ip):
+            raise SafeConnectionError(
+                "Private or restricted IP address blocked."
+            )
 
     family = (
         socket.AF_INET6
@@ -108,11 +144,12 @@ def scan_ssl(url):
 
         port = parsed.port if parsed.port is not None else 443
 
-        if port not in ALLOWED_PORTS:
-            raise ValueError("Port is not allowed.")
+        if hostname in LOCAL_HOSTNAMES:
+            if port not in {443, 5000}:
+                raise ValueError("Local port is not allowed.")
+        elif port != 443:
+            raise ValueError("Public HTTPS is restricted to port 443.")
 
-        # Resolve once and validate all returned addresses.
-        # Every TLS connection uses an approved IP directly.
         addresses = resolve_approved_addresses(
             hostname,
             port
@@ -150,7 +187,7 @@ def scan_ssl(url):
                     "verification_error": str(error)
                 }
 
-            except (ssl.SSLError, OSError) as error:
+            except (ssl.SSLError, OSError, SafeConnectionError) as error:
 
                 last_error = error
 
@@ -213,17 +250,14 @@ def scan_ssl(url):
         )
 
         if days_remaining < 0:
-
             status = "Expired"
             severity = "High"
 
         elif days_remaining <= 30:
-
             status = "Expiring Soon"
             severity = "Medium"
 
         else:
-
             status = "Valid"
             severity = "Informational"
 

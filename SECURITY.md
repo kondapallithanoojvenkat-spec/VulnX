@@ -1,4 +1,4 @@
-# VulnX Security Policy
+﻿# VulnX Security Policy
 
 ## Security Overview
 
@@ -8,14 +8,20 @@ Security is an important part of the project's development and maintenance.
 
 ## Dependency Security Advisory
 
-### CVE-2026-137940 – Pillow
+### CVE-2026-137940 - Pillow
 
 - Package: Pillow
 - Installed version: 13.0.0
-- Severity: Medium
+- Severity: Moderate
+- CVSS score: 5.7
+- Affected versions: Pillow versions up to and including 13.0.0
 - Affected component: ImageMath integer division and modulo operations.
-- Impact: Potential application denial of service.
+- Impact: Potential denial of service caused by an application crash.
 - Dependency relationship: Pillow is required by ReportLab 5.1.3.
+- Patched version: No patched version currently listed in the official GitHub advisory.
+
+Official advisory:
+https://github.com/advisories/GHSA-rr9w-vmjp-9cg9
 
 ### Current Assessment
 
@@ -23,7 +29,9 @@ VulnX does not directly import Pillow or use its ImageMath functionality in its 
 
 Pillow remains installed because it is a dependency of ReportLab, which VulnX uses to generate PDF scan reports.
 
-The vulnerability requires specific ImageMath operations involving crafted image data. No such functionality is intentionally used by VulnX.
+The vulnerability requires specific ImageMath integer division or modulo operations involving crafted image data.
+
+No direct ImageMath usage was identified during the application source review.
 
 This reduces the apparent exposure but does not establish that the dependency is entirely risk-free.
 
@@ -33,9 +41,19 @@ This reduces the apparent exposure but does not establish that the dependency is
 2. Do not invoke Pillow ImageMath operations on untrusted input.
 3. Do not introduce unnecessary image-processing functionality.
 4. Monitor official Pillow security advisories for a patched release.
-5. Upgrade and retest when a confirmed fixed release becomes available.
+5. Upgrade Pillow when a confirmed fixed release becomes available.
+6. Run dependency audits and automated tests after dependency updates.
 
 The vulnerability remains documented until a patched dependency is available and verified.
+
+## Dependency Verification
+
+Latest dependency audit:
+
+- pip-audit: One known vulnerability identified in Pillow 13.0.0.
+- pip check: No broken requirements found.
+- ReportLab version: 5.1.3.
+- PDF report generation: Verified successfully.
 
 ## Security Testing
 
@@ -52,7 +70,7 @@ VulnX currently includes automated tests covering:
 - Database operations.
 - PDF report generation.
 
-Latest recorded test result: 180 tests passed.
+Latest recorded test result: 209 tests passed.
 
 ## Reporting Security Issues
 

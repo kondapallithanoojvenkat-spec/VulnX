@@ -1,5 +1,7 @@
 import unittest
 
+from unittest.mock import patch
+
 from app import app
 
 
@@ -52,11 +54,41 @@ class SecurityTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
 
-    def test_external_target_blocked(self):
+    def test_public_target_accepted(self):
+
+        with (
+            patch("app.scan_headers", return_value={}),
+            patch("app.scan_ssl", return_value={}),
+            patch("app.scan_cookies", return_value={}),
+            patch("app.scan_information_disclosure", return_value={}),
+            patch("app.assess_risk", return_value={
+                "risk_score": 0,
+                "risk_level": "Low",
+                "total_findings": 0
+            }),
+            patch("app.save_scan", return_value=123),
+            patch("app.get_scan_by_id", return_value={
+                "scanned_at": "2026-12-25T10:00:00+00:00"
+            })
+        ):
+
+            response = self.client.post(
+                "/api/scan",
+                json={"target": "https://example.com"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            response.get_json()["target"],
+            "https://example.com"
+        )
+
+    def test_private_target_blocked(self):
 
         response = self.client.post(
             "/api/scan",
-            json={"target": "https://example.com"}
+            json={"target": "http://192.168.1.1"}
         )
 
         self.assertEqual(response.status_code, 400)

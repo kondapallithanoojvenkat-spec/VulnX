@@ -179,10 +179,10 @@ def page_not_found(error):
 @app.errorhandler(500)
 def internal_server_error(error):
 
-    app.logger.error(
-        "Internal server error: %s",
-        error
-    )
+    if IS_PRODUCTION:
+        app.logger.error("Internal server error occurred.")
+    else:
+        app.logger.exception("Internal server error: %s", error)
 
     return render_template("500.html"), 500
 
@@ -346,10 +346,12 @@ def api_scan():
             "risk_assessment": risk_results
 
         }), 200
-
     except Exception:
 
-        app.logger.exception("Scan failed")
+        if IS_PRODUCTION:
+            app.logger.error("Scan failed due to an internal error.")
+        else:
+            app.logger.exception("Scan failed")
 
         return jsonify({
             "success": False,

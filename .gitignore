@@ -49,3 +49,8 @@ desktop.ini
 
 # Local backup files
 app_backup_before_production.py
+
+# Generated reports and performance files
+VulnX_Performance_Test.pdf
+*.prof
+*.coverage

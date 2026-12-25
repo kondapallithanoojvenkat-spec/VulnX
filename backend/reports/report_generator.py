@@ -314,11 +314,14 @@ def generate_pdf_report(scan):
 
     story.append(Spacer(1, 15))
 
-    story.append(
-        Paragraph("Assessment Disclaimer", heading_style)
-    )
+    # Keep disclaimer heading and explanation on the same page.
+    disclaimer_content = [
 
-    story.append(
+        Paragraph(
+            "Assessment Disclaimer",
+            heading_style
+        ),
+
         Paragraph(
             "This report contains results produced by automated "
             "security checks. Findings are indicators that require "
@@ -327,6 +330,11 @@ def generate_pdf_report(scan):
             "a guarantee that a vulnerability is exploitable.",
             small_style
         )
+
+    ]
+
+    story.append(
+        KeepTogether(disclaimer_content)
     )
 
     document.build(story)

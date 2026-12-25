@@ -127,7 +127,6 @@ def ensure_database_initialized():
             init_db()
             _db_initialized = True
 
-
 # ==========================================
 # SECURITY HEADERS
 # ==========================================
@@ -158,6 +157,11 @@ def add_security_headers(response):
         "frame-ancestors 'none'; "
         "form-action 'self'"
     )
+
+    if IS_PRODUCTION:
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000"
+        )
 
     return response
 
